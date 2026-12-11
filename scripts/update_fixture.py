@@ -33,11 +33,11 @@ CAROUSEL = 2
 response = httpx.Client(http2=True).get(PAGE_URL, headers=PAGE_HEADERS, timeout=60)
 response.raise_for_status()
 data = json.loads(
-    re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', response.text, re.S).group(1)
+    re.search(r'<script id="__COMPOSER_DATA__"[^>]*>(.*?)</script>', response.text, re.S).group(1)
 )
 
 components = []
-for component in data["props"]["pageProps"]["page"]["components"]:
+for component in data["props"]["page"]["components"]:
     props = component.get("props") if isinstance(component, dict) else None
     if not isinstance(props, dict) or not props.get("configPartners"):
         continue
@@ -55,10 +55,10 @@ for component in data["props"]["pageProps"]["page"]["components"]:
         trimmed = {"configPartners": partners[:CAROUSEL]}
     components.append({"props": trimmed})
 
-page = {"props": {"pageProps": {"page": {"components": components}}}}
+page = {"props": {"page": {"components": components}}}
 html = (
     "<!DOCTYPE html><html><body>"
-    f'<script id="__NEXT_DATA__" type="application/json">{json.dumps(page, ensure_ascii=False)}</script>'
+    f'<script id="__COMPOSER_DATA__" type="application/json">{json.dumps(page, ensure_ascii=False)}</script>'
     "</body></html>\n"
 )
 (ROOT / "tests" / "fixtures" / "todos-os-parceiros.html").write_text(html, encoding="utf-8")

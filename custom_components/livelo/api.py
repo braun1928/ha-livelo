@@ -14,7 +14,9 @@ import httpx
 
 from .const import PAGE_HEADERS, PAGE_URL
 
-NEXT_DATA = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
+# Dados da página: "__COMPOSER_DATA__" ({"props": {"page": ...}}) desde dez/2026; antes,
+# Next.js "__NEXT_DATA__" ({"props": {"pageProps": {"page": ...}}}).
+PAGE_DATA = re.compile(r'<script id="(__COMPOSER_DATA__|__NEXT_DATA__)"[^>]*>(.*?)</script>', re.S)
 # "2026-10-22-00:00:00 GMT-03:00"
 CAMPAIGN_DATE = re.compile(r"(\d{4})-(\d\d)-(\d\d)-(\d\d):(\d\d):(\d\d) GMT([+-])(\d\d):(\d\d)")
 TAG = re.compile(r"<[^>]+>")
@@ -113,12 +115,15 @@ def _partner(raw: dict[str, Any]) -> Partner:
 
 
 def parse(page: str) -> Catalog:
-    """Extrai os parceiros e as categorias dos dados Next.js da página."""
-    match = NEXT_DATA.search(page)
+    """Extrai os parceiros e as categorias dos dados embutidos na página."""
+    match = PAGE_DATA.search(page)
     if not match:
-        raise LiveloError("Page has no __NEXT_DATA__")
+        raise LiveloError("Page has no __COMPOSER_DATA__ or __NEXT_DATA__")
     try:
-        components = json.loads(match.group(1))["props"]["pageProps"]["page"]["components"]
+        props = json.loads(match.group(2))["props"]
+        if match.group(1) == "__NEXT_DATA__":
+            props = props["pageProps"]
+        components = props["page"]["components"]
         props = [c["props"] for c in components if isinstance(c, dict) and isinstance(c.get("props"), dict)]
         # A página tem um carrossel de parceiros em destaque e a lista completa; queremos a completa.
         partner_lists = [p["configPartners"] for p in props if p.get("configPartners")]

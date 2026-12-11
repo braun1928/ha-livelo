@@ -1,6 +1,8 @@
 """Leitura da página de parceiros."""
 
 from datetime import datetime, timedelta, timezone
+import json
+import re
 
 from livelo.api import LiveloError, parse
 import pytest
@@ -74,11 +76,22 @@ def test_snapshot_is_json(page: str) -> None:
     "page",
     [
         "<html></html>",
-        '<script id="__NEXT_DATA__">not json</script>',
-        '<script id="__NEXT_DATA__">{"props": {}}</script>',
+        '<script id="__COMPOSER_DATA__">not json</script>',
+        '<script id="__COMPOSER_DATA__">{"props": {}}</script>',
+        '<script id="__COMPOSER_DATA__">{"props": {"page": {"components": []}}}</script>',
+        '<script id="__NEXT_DATA__">{"props": {"page": {"components": []}}}</script>',
         '<script id="__NEXT_DATA__">{"props": {"pageProps": {"page": {"components": []}}}}</script>',
     ],
 )
 def test_unexpected_page(page: str) -> None:
     with pytest.raises(LiveloError):
         parse(page)
+
+
+def test_legacy_next_data(page: str) -> None:
+    """A página Next.js anterior a dez/2026 ainda é lida."""
+    data = json.loads(re.search(r'<script id="__COMPOSER_DATA__"[^>]*>(.*?)</script>', page, re.S).group(1))
+    legacy = {"props": {"pageProps": data["props"]}}
+    catalog = parse(f'<script id="__NEXT_DATA__" type="application/json">{json.dumps(legacy)}</script>')
+    assert catalog.partners.keys() == parse(page).partners.keys()
+    assert catalog.categories == parse(page).categories
